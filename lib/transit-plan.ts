@@ -67,10 +67,18 @@ export function queryDay(date:string,today:string):{date:string;reference:boolea
  if(!Number.isFinite(d))return{date:today,reference:true};
  const days=Math.round((d-t)/86400000);
  if(days>=0&&days<=45)return{date,reference:false};
- const target=new Date(d).getUTCDay(),ref=new Date(t);
+ return weekdayReference(date,today);
+}
+
+/** O mesmo dia da semana de `date` nos próximos 7 dias depois de `today`. */
+export function weekdayReference(date:string,today:string):{date:string;reference:boolean}{
+ const target=new Date(Date.parse(date+'T12:00:00Z')).getUTCDay(),ref=new Date(Date.parse(today+'T12:00:00Z'));
  do ref.setUTCDate(ref.getUTCDate()+1);while(ref.getUTCDay()!==target);
  return{date:ref.toISOString().slice(0,10),reference:true};
 }
+
+/** Alguns horários publicados acabam antes de 45 dias: sem linha na data real, vale tentar a referência mais próxima. */
+const hasLine=(p:TransitPlan|null)=>!!p?.steps.some(s=>!s.walk);
 
 const cacheKey=(legKey:string,date:string,time:string,arriveBy:boolean)=>CACHE_PREFIX+legKey+'@'+date+'T'+time+(arriveBy?'a':'d');
 const memory=new Map<string,TransitPlan|null>();
@@ -100,12 +108,20 @@ export function fetchTransit(o:{legKey:string;from:Place;to:Place;date:string;ti
  const hit=cachedTransit(o.legKey,day.date,o.time,o.arriveBy);if(hit!==undefined)return Promise.resolve(hit);
  const job=queue.then(async()=>{
   if(o.signal?.aborted)throw Error('cancelado');
-  if(!takeQuota(o.today))throw new QuotaError('limite');
-  const gap=1100-(Date.now()-last);if(gap>0)await wait(gap);last=Date.now();
-  const q=new URLSearchParams({fromPlace:o.from.lat+','+o.from.lng,toPlace:o.to.lat+','+o.to.lng,time:zonedIso(day.date,o.time,o.zone),arriveBy:String(o.arriveBy),numItineraries:'3'});
-  const res=await fetch(API+'?'+q,{signal:o.signal,referrerPolicy:'origin'});
-  if(!res.ok)throw Error('HTTP '+res.status);
-  const plan=parsePlan(await res.json(),o.from,o.to,day.date,day.reference);
+  const ask=async(d:{date:string;reference:boolean})=>{
+   if(!takeQuota(o.today))throw new QuotaError('limite');
+   const gap=1100-(Date.now()-last);if(gap>0)await wait(gap);last=Date.now();
+   const q=new URLSearchParams({fromPlace:o.from.lat+','+o.from.lng,toPlace:o.to.lat+','+o.to.lng,time:zonedIso(d.date,o.time,o.zone),arriveBy:String(o.arriveBy),numItineraries:'3'});
+   const res=await fetch(API+'?'+q,{signal:o.signal,referrerPolicy:'origin'});
+   if(!res.ok)throw Error('HTTP '+res.status);
+   return parsePlan(await res.json(),o.from,o.to,d.date,d.reference);
+  };
+  let plan=await ask(day);
+  const ref=weekdayReference(o.date,o.today);
+  if(!hasLine(plan)&&!day.reference&&ref.date!==day.date&&ref.date<day.date){
+   if(o.signal?.aborted)throw Error('cancelado');
+   const second=await ask(ref);if(hasLine(second))plan=second;
+  }
   storeTransit(cacheKey(o.legKey,day.date,o.time,o.arriveBy),plan);return plan;
  });
  queue=job.catch(()=>{});
