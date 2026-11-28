@@ -20,7 +20,7 @@ Precisa de Node.js 22 ou mais novo.
 
 ```bash
 npm ci
-cp .dev.vars.example .dev.vars      # troque o PIN de teste
+echo 'TRIP_ACCESS_PIN=1357' > .dev.vars   # PIN de teste, só no seu computador
 npx wrangler d1 migrations apply DB --local
 npm run dev                          # http://localhost:5174
 ```
