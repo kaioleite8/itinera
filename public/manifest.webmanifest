@@ -1,0 +1,23 @@
+{
+  "id": "/",
+  "name": "Itinera",
+  "short_name": "Itinera",
+  "lang": "pt-BR",
+  "start_url": "/?view=travel",
+  "scope": "/",
+  "display": "standalone",
+  "background_color": "#f7f4ee",
+  "theme_color": "#2f5d50",
+  "description": "Roteiro, orçamento, mapas e reservas de qualquer viagem, também sem internet.",
+  "prefer_related_applications": false,
+  "icons": [
+    { "src": "/brand/app-icon-192.png", "sizes": "192x192", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-512.png", "sizes": "512x512", "type": "image/png", "purpose": "any" },
+    { "src": "/brand/app-icon-maskable-512.png", "sizes": "512x512", "type": "image/png", "purpose": "maskable" }
+  ],
+  "shortcuts": [
+    { "name": "Roteiro do dia", "short_name": "Roteiro", "url": "/?view=plan", "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Lugares e mapas", "short_name": "Mapa", "url": "/?view=places", "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }] },
+    { "name": "Orçamento da viagem", "short_name": "Gastos", "url": "/?view=budget", "icons": [{ "src": "/brand/app-icon-192.png", "sizes": "192x192" }] }
+  ]
+}

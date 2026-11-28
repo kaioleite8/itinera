@@ -1,0 +1,17 @@
+import assert from'node:assert/strict';
+import{readFileSync,existsSync}from'node:fs';
+import{serviceWorkerHarness,mime}from'./sw-test-harness.mjs';
+import{encryptPayload,decryptPayload,itemParts as offlineParts}from'../public/offline-store.js';
+import{itemParts}from'../lib/trip-utils.ts';
+import{seed}from'../lib/seed-data.ts';
+const payload={state:{days:{private:{notes:'Conteúdo particular '.repeat(18000)}},places:{},budget:{}},revision:7,savedAt:'2026-10-26T00:00:00Z'};
+const vault=await encryptPayload(payload,'1234');assert(!JSON.stringify(vault).includes('Conteúdo particular'));assert.deepEqual(await decryptPayload(vault,'1234'),payload);await assert.rejects(()=>decryptPayload(vault,'0000'));
+for(const c of['19','22','24'])for(const item of Object.values(seed.budget))assert.deepEqual(offlineParts(item,seed,c),itemParts(item,seed,c));
+let online=true;
+const sw=serviceWorkerHarness({initial:{'itinera-offline-shell-v0':{},'itinera-street-maps-v1':{},'other-app':{}},fetch:async request=>{if(!online)throw Error('Offline');const path=new URL(request.url).pathname;return new Response(path==='/offline.html'?'offline shell':'public asset',{headers:{'Content-Type':mime(path)}});}});
+await sw.install();const assets=[...new Set(sw.written.map(item=>item.path))];assert(assets.includes('/offline-store.js'));assert(!assets.includes('/'));assert(!assets.some(p=>p.startsWith('/api/')));await sw.activate();assert(!sw.stores.has('itinera-offline-shell-v0'));assert(sw.stores.has('itinera-street-maps-v1'));assert(sw.stores.has('other-app'));online=false;assert.equal(await(await sw.respond('/?view=plan')).text(),'offline shell');assert.equal(sw.respond('/api/trip',{mode:'cors'}),null);
+for(const path of['/device-lock.js','/stay-details.js','/fonts/itinera-fonts.css','/fonts/redhat-text-regular.woff2','/fonts/redhat-text-medium.woff2','/fonts/redhat-text-semibold.woff2','/fonts/redhat-text-bold.woff2','/fonts/redhat-display-semibold.woff2','/fonts/redhat-display-bold.woff2','/offline-sync.js','/offline-expense.js','/offline-routing.js','/offline-map.js','/offline-map-geometry.js','/offline-map.css','/vendor/leaflet/leaflet.js','/vendor/leaflet/leaflet.css','/brand/app-icon-192.png','/brand/app-icon-512.png','/brand/app-icon-maskable-512.png','/brand/apple-touch-icon.png'])assert(assets.includes(path),`offline dependency missing: ${path}`);
+for(const path of assets)assert(existsSync(new URL('../public'+path,import.meta.url)),`shell install would fail: ${path}`);
+assert(!assets.some(path=>path.startsWith('/street-maps/')||path.startsWith('/app-binaries/')),'large downloads must remain explicit');
+for(const path of['/api/auth','/street-maps/lisbon.json','/app-binaries/any/000.bin'])assert.equal(sw.respond(path,{mode:'cors'}),null,`shell must not cache ${path}`);
+console.log(JSON.stringify({largeEncryptedCopyRoundTrip:true,wrongPinRejected:true,noPlaintextInVault:true,budgetParityAllScenarios:true,offlineNavigationFallback:true,apiAndPrivatePagesNeverCached:true,onlyOwnOldCachesRemoved:true,mapCachePreserved:true,offlineMapAndEditorDependenciesPresent:true,noBulkStreetMapOrInstallerCache:true}));

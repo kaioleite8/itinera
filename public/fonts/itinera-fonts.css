@@ -1,0 +1,8 @@
+/* Local fonts: licences and subset notes are in /fonts/README.md. */
+@font-face{font-family:"Red Hat Text";src:url("/fonts/redhat-text-regular.woff2") format("woff2");font-style:normal;font-weight:400;font-display:swap}
+@font-face{font-family:"Red Hat Text";src:url("/fonts/redhat-text-medium.woff2") format("woff2");font-style:normal;font-weight:500;font-display:swap}
+@font-face{font-family:"Red Hat Text";src:url("/fonts/redhat-text-semibold.woff2") format("woff2");font-style:normal;font-weight:600;font-display:swap}
+@font-face{font-family:"Red Hat Text";src:url("/fonts/redhat-text-bold.woff2") format("woff2");font-style:normal;font-weight:700 900;font-display:swap}
+@font-face{font-family:"Red Hat Display";src:url("/fonts/redhat-display-semibold.woff2") format("woff2");font-style:normal;font-weight:400 600;font-display:swap}
+@font-face{font-family:"Red Hat Display";src:url("/fonts/redhat-display-bold.woff2") format("woff2");font-style:normal;font-weight:700 900;font-display:swap}
+:root{--font-body:"Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif;--font-editorial:"Red Hat Display","Red Hat Text",system-ui,-apple-system,"Segoe UI",Roboto,Arial,sans-serif}

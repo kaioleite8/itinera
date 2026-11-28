@@ -1,0 +1,18 @@
+/*
+  X-Content-Type-Options: nosniff
+  X-Frame-Options: DENY
+  Referrer-Policy: no-referrer
+  Permissions-Policy: camera=(), microphone=(), geolocation=(self), payment=(), usb=()
+  Content-Security-Policy: object-src 'none'; base-uri 'self'; frame-ancestors 'none'; form-action 'self'
+  X-Robots-Tag: noindex, nofollow, noarchive
+
+# Arquivos do app com código de versão no nome: o celular guarda por 1 ano sem reconferir.
+# Cada versão nova gera nomes novos, então nunca fica preso numa versão antiga.
+/_next/static/*
+  Cache-Control: public, max-age=31536000, immutable
+
+# Fontes e Leaflet mudam raramente: usa o guardado e confere em segundo plano.
+/fonts/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800
+/vendor/*
+  Cache-Control: public, max-age=86400, stale-while-revalidate=604800

@@ -1,0 +1,20 @@
+{
+ "lisbon": {
+  "name": "Lisboa · Baixa a Belém",
+  "bbox": [
+   38.69,
+   -9.22,
+   38.722,
+   -9.125
+  ]
+ },
+ "porto": {
+  "name": "Porto · centro e Ribeira",
+  "bbox": [
+   41.136,
+   -8.622,
+   41.153,
+   -8.602
+  ]
+ }
+}

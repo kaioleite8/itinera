@@ -1,0 +1,9 @@
+"use client";
+import{useState}from'react';
+import{CalendarDays,Check,ChevronRight}from'lucide-react';
+import type{TripState,Day}from'../lib/trip-types';
+import{dateExpenses,sumDateExpenses}from'../lib/itinerary-analysis';
+import{cityNames,dateLabel,money}from'../lib/trip-utils';
+export default function TripCalendar({state,days,scenario,go}:{state:TripState;days:Day[];scenario:string;go:(id:string)=>void}){
+ const[city,setCity]=useState('all'),[open,setOpen]=useState(false);return <details className="trip-calendar" onToggle={e=>setOpen(e.currentTarget.open)}><summary><CalendarDays size={19}/><span>Escolher um dia no calendário<small>{days.length} dias organizados por cidade</small></span><ChevronRight size={17}/></summary>{open&&<div className="calendar-content"><div className="calendar-city-filter"><label>Filtrar cidade<select value={city} onChange={e=>setCity(e.target.value)}><option value="all">Todas as cidades</option>{Object.values(state.cities).map(c=><option key={c.id} value={c.id}>{c.name}</option>)}</select></label><small>Chegadas e saídas também contam como dias na cidade.</small></div><div className="calendar-grid">{days.filter(d=>city==='all'||d.city===city||d.stops.some(s=>state.places[s.placeId]?.city===city)).map(d=>{const done=d.stops.filter(s=>s.status==='done').length;return <button key={d.id} onClick={()=>go(d.id)} aria-label={'Abrir dia '+dateLabel(d.date,true)+' em '+cityNames[d.city]}><span className="calendar-date">{dateLabel(d.date,true)}<small>{new Intl.DateTimeFormat('pt-BR',{weekday:'short'}).format(new Date(d.date+'T12:00:00Z'))}</small></span><strong>{cityNames[d.city]}</strong><span className="calendar-day-title">{d.title}</span><span className="calendar-day-footer">{d.stops.length?`${done}/${d.stops.length} paradas`:'Dia em aberto'}<b>{money(sumDateExpenses(dateExpenses(state,scenario,d.date)).total)}<small>casal</small></b></span></button>;})}</div></div>}</details>;
+}

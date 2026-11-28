@@ -1,0 +1,37 @@
+.offline-maps-download{margin:26px 0;border:1px solid var(--line);border-radius:13px;background:var(--paper);overflow:hidden}
+.offline-maps-download>summary{display:flex;align-items:center;gap:16px;padding:24px;cursor:pointer;color:var(--ink);list-style:none}
+.offline-maps-download>summary::-webkit-details-marker{display:none}
+.offline-maps-download>summary>.offline-card-icon{margin:0;flex-shrink:0}
+.offline-maps-download>summary>span:nth-child(2){flex:1;min-width:0}
+.offline-maps-download>summary strong{display:block;font:400 28px/1.35 Georgia,serif}
+.offline-maps-download>summary small{display:block;margin-top:6px;color:var(--soft);font-size:14px;line-height:1.75}
+.offline-maps-chevron{flex-shrink:0;color:var(--green);transition:transform .15s ease}
+.offline-maps-download[open] .offline-maps-chevron{transform:rotate(180deg)}
+.offline-maps-download-body{border-top:1px solid var(--line);padding:24px}
+.offline-maps-download-body>p{font-size:16px;line-height:1.85;color:var(--soft);margin:0 0 20px}
+.offline-maps-download-toolbar{display:flex;align-items:center;justify-content:space-between;flex-wrap:wrap;gap:18px;background:var(--pale);padding:19px;border-radius:10px;margin:22px 0}
+.offline-maps-download-toolbar>div{flex:1;min-width:190px}
+.offline-maps-download-toolbar strong{display:block;font-size:16px;line-height:1.7;font-weight:500}
+.offline-maps-download-toolbar small{display:block;color:var(--soft);font-size:14px;line-height:1.8;margin-top:4px}
+.offline-maps-download-toolbar .button{min-height:46px;font-size:15px!important;white-space:normal}
+.offline-maps-download-list{list-style:none;padding:0;margin:0}
+.offline-maps-download-list>li{display:flex;align-items:center;gap:18px;justify-content:space-between;padding:20px 0;border-bottom:1px solid var(--line)}
+.offline-maps-download-list>li>div:first-child{min-width:0;flex:1}
+.offline-maps-download-list strong{display:block;font:400 23px/1.4 Georgia,serif;overflow-wrap:anywhere}
+.offline-maps-download-list span{display:block;color:var(--soft);font-size:14px;line-height:1.8;margin-top:6px}
+.offline-maps-download-list small{display:flex;align-items:center;gap:5px;color:var(--soft);font-size:13px;line-height:1.8;margin-top:4px}
+.offline-maps-download-list .offline-map-is-saved{color:var(--green)}
+.offline-maps-download-actions{display:flex;align-items:center;justify-content:flex-end;gap:13px;flex-wrap:wrap}
+.offline-maps-download-actions .button{font-size:14px!important;min-height:44px;white-space:normal}
+.offline-maps-download-actions .text-button{display:inline-flex;align-items:center;justify-content:center;gap:5px;font-size:13px!important;min-height:44px;white-space:normal}
+.offline-maps-download button:disabled{cursor:default;opacity:.55}
+.offline-maps-download-progress{margin:20px 0;padding:18px;background:var(--pale);border:1px solid var(--line);border-radius:9px}
+.offline-maps-download-progress strong,.offline-maps-download-progress span{display:block;font-size:15px;line-height:1.8}
+.offline-maps-download-progress span{color:var(--soft);font-size:14px}
+.offline-maps-download-progress progress{display:block;margin-top:12px;width:100%;height:10px;accent-color:var(--green)}
+.offline-maps-download .offline-maps-hint{font-size:14px;line-height:1.85;margin-top:20px;color:var(--soft)}
+.offline-maps-download-error{margin:20px 0;padding:18px;border:1px solid var(--line);border-left:3px solid var(--green);background:var(--pale);border-radius:8px}
+.offline-maps-download-error p{font-size:15px;line-height:1.85;margin-bottom:12px;color:var(--ink)}
+.reading-large .offline-maps-download-body>p,.reading-large .offline-maps-download-list span,.reading-large .offline-maps-download-list small{font-size:18px;line-height:1.9}
+@media(max-width:760px){.offline-maps-download>summary{padding:20px;gap:12px}.offline-maps-download>summary strong{font-size:25px}.offline-maps-download>summary small{font-size:13px}.offline-maps-download-body{padding:20px}.offline-maps-download-toolbar{padding:16px}.offline-maps-download-toolbar .button{width:100%;justify-content:center}.offline-maps-download-list>li{align-items:flex-start;flex-direction:column;gap:12px}.offline-maps-download-actions{justify-content:flex-start;width:100%;gap:18px}.offline-maps-download-actions .button{min-width:120px}.offline-maps-download-list strong{font-size:23px}}
+@media(prefers-reduced-motion:reduce){.offline-maps-chevron{transition:none}}

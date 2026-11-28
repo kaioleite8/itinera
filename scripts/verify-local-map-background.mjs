@@ -1,0 +1,24 @@
+import assert from 'node:assert/strict';
+import {readFileSync} from 'node:fs';
+import {localMapGeometry,intersectsMapArea} from '../lib/local-map-background.ts';
+const catalog=JSON.parse(readFileSync(new URL('../public/street-maps/catalog.json',import.meta.url)));
+const saved=JSON.parse(readFileSync(new URL('../public/street-maps/porto.json',import.meta.url)));
+const online=JSON.parse(readFileSync(new URL('../public/street-maps/lisbon.json',import.meta.url)));
+let networkCalls=0,fail=true;
+globalThis.caches={open:async()=>({match:async path=>path==='/street-maps/porto.json'?Response.json(saved):undefined})};
+globalThis.fetch=async path=>{
+ assert.equal(path,'/street-maps/lisbon.json','Mapa deve usar apenas arquivos próprios.');networkCalls++;
+ if(fail)return new Response('',{status:503});
+ return Response.json(online);
+};
+const cached=await localMapGeometry('porto',catalog.regions.porto);
+assert(cached.features.length>1000);assert.equal(networkCalls,0,'Mapa salvo deve abrir sem rede.');
+await assert.rejects(()=>localMapGeometry('lisbon',catalog.regions.lisbon));
+fail=false;const[a,b]=await Promise.all([localMapGeometry('lisbon',catalog.regions.lisbon),localMapGeometry('lisbon',catalog.regions.lisbon)]);
+assert.equal(networkCalls,2,'Repetir após falha, compartilhando chamadas simultâneas.');assert.equal(a,b);assert(a.features.length>1000);
+assert(intersectsMapArea(catalog.regions.lisbon.bbox,catalog.regions.lisbon.bbox));
+assert(!intersectsMapArea(catalog.regions.porto.bbox,catalog.regions.lisbon.bbox));
+const world=JSON.parse(readFileSync(new URL('../public/map-world.json',import.meta.url)));
+assert.equal(world.type,'FeatureCollection');assert(world.features.length>150);assert(world.features.some(f=>f.properties.name==='Portugal'));assert(world.features.some(f=>f.properties.name==='Espanha'));
+assert(!readFileSync(new URL('../app/trip-map.tsx',import.meta.url),'utf8').includes('tile.openstreetmap.org'));
+console.log(JSON.stringify({savedStreetsWithoutNetwork:true,retryAfterFailure:true,concurrentDownloadsShared:true,viewportCoverageChecked:true,worldContextPublicDomain:true,noThirdPartyTileServer:true}));

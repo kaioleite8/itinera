@@ -1,0 +1,12 @@
+import assert from'node:assert/strict';
+import{scheduleDay,searchTrip,zonedDate,deadlines,winterPacking}from'../lib/travel-tools.ts';
+import{seed}from'../lib/seed-data.ts';
+const state=structuredClone(seed),day={id:'test',date:'2027-05-14',city:'porto',title:'Dia de teste',notes:'',luggage:'',stops:[{id:'a',placeId:'opo_clerigos',time:'08:00',duration:60,kind:'visit',status:'planned',notes:'',travelMode:'walking'},{id:'b',placeId:'opo_bolhao',time:'10:00',duration:30,kind:'visit',status:'planned',notes:'',travelMin:15,travelMax:20,travelMode:'walking'}]};
+let p=scheduleDay(day,state,{start:'09:00',buffer:10,conservative:true,locks:[]});assert.equal(p.rows[0].after,'09:00');assert.equal(p.rows[1].after,'10:30');assert.equal(day.stops[0].time,'08:00');assert.equal(p.warnings.length,0);
+day.stops[1].status='reserved';p=scheduleDay(day,state,{start:'10:00',buffer:10,conservative:true,locks:[]});assert.equal(p.rows[1].after,'10:00');assert(p.warnings.length>0);assert(p.rows[1].locked);
+day.stops[1].status='planned';p=scheduleDay(day,state,{start:'08:00',buffer:0,conservative:false,locks:['a']});assert.equal(p.rows[0].after,'08:00');assert.equal(p.rows[1].after,'09:15');
+day.stops[1].travelMode='bus';delete day.stops[1].travelMin;delete day.stops[1].travelMax;p=scheduleDay(day,state,{start:'08:00',buffer:0,conservative:false,locks:[]});assert(p.warnings.some(w=>w.includes('sem tempo de trajeto')));
+p=scheduleDay(day,state,{start:'23:30',buffer:10,conservative:true,locks:[]});assert(p.warnings.some(w=>w.includes('meia-noite')));assert.throws(()=>scheduleDay(day,state,{start:'tarde',buffer:10,conservative:true,locks:[]}));
+assert.equal(zonedDate(new Date('2026-12-24T23:30:00Z'),'Europe/Madrid'),'2026-12-25');assert.equal(zonedDate(new Date('2026-12-24T23:30:00Z'),'Europe/Lisbon'),'2026-12-24');assert(searchTrip(state,'main','jeronimos').some(r=>r.type==='place'));assert(!searchTrip(state,'main','').length);
+state.settings.notebook_q=JSON.stringify({id:'q',type:'reservation',title:'Teste',deadline:'2026-12-20',date:'2027-05-14',city:'porto',done:false,scenarios:['main']});assert(deadlines(state,'main').some(i=>i.id==='q'));assert.equal(new Set(winterPacking.map(i=>i.key)).size,winterPacking.length);assert(winterPacking.length<=12);
+console.log(JSON.stringify({previewPreservesOrderAndOriginal:true,reservationTimeProtected:true,manualTimeLock:true,unknownTransitWarns:true,midnightWarning:true,tripZoneDateBoundary:true,accentInsensitiveSearch:true,searchAndDeadlines:true,packingFitsAtomicLimit:true}));

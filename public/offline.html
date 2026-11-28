@@ -1,0 +1,32 @@
+<!doctype html>
+<html lang="pt-BR">
+<head>
+  <meta charset="UTF-8">
+  <meta name="viewport" content="width=device-width,initial-scale=1">
+  <meta name="theme-color" content="#2d6689">
+  <meta name="robots" content="noindex,nofollow">
+  <link rel="manifest" href="/manifest.webmanifest">
+  <link rel="icon" href="/brand/app-icon-192.png">
+  <link rel="stylesheet" href="/offline.css">
+  <title>Itinera · Viagem salva</title>
+</head>
+<body>
+  <a class="skip-link" href="#app">Ir para a viagem</a>
+  <header><a href="/offline.html" class="brand"><img src="/brand/app-icon-192.png" width="47" height="47" alt=""><span>Itinera<small> · a nossa viagem</small></span></a><button id="theme" type="button" aria-label="Alternar entre modo claro e escuro">Modo escuro</button></header>
+  <main id="app">
+    <section class="unlock">
+      <span class="eyebrow">A VIAGEM VAI COM VOCÊS</span>
+      <h1>A viagem está com vocês.</h1>
+      <p>Abram a viagem salva neste aparelho com o mesmo PIN. O roteiro e os gastos continuam disponíveis sem sinal; os mapas podem ser baixados antes.</p>
+      <p id="saved" class="saved"></p>
+      <form id="unlock"><label>PIN de acesso<input id="pin" type="password" inputmode="numeric" pattern="[0-9]{4}" minlength="4" maxlength="4" autocomplete="off" required autofocus></label><button class="primary" id="unlock-button">Abrir viagem salva</button></form>
+      <p id="error" role="alert"></p>
+      <a href="/">Abrir versão online</a>
+      <small>As mudanças ficam neste aparelho até vocês sincronizarem. Preparem a viagem e os mapas uma vez com internet.</small>
+    </section>
+  </main>
+  <div id="dialog-root"></div>
+  <div id="toast" class="toast" role="status" hidden></div>
+  <script type="module" src="/offline-view.js"></script>
+</body>
+</html>

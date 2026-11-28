@@ -1,0 +1,26 @@
+import assert from 'node:assert/strict';
+import{buildGraph,findWalkingRoute,walkingDistance}from'../public/offline-routing.js';
+const way=(id,nodes,c,extra={})=>({id,nodes,c,h:'residential',n:'Rua '+id,...extra});
+const a=[11,43],b=[11.001,43],c=[11.002,43],d=[11.001,43.001];
+const graph=buildGraph({ways:[way(1,[1,2,3],[a,b,c],{n:'Rua principal',oneway:'yes'}),way(2,[2,4],[b,d],{h:'steps',n:'Escadaria'})]});
+const route=findWalkingRoute(graph,[43,11],[43.001,11.001],{maxSnap:10});
+assert(route);assert.deepEqual(route.coords,[[43,11],[43,11.001],[43.001,11.001]]);assert.equal(route.steps.length,2);assert.equal(route.steps[1].name,'Escadaria');assert(route.distance>180&&route.distance<220);assert(route.approximate);
+assert(findWalkingRoute(graph,[43,11.002],[43,11],{maxSnap:10}),'car oneway cannot block pedestrians');
+assert.equal(findWalkingRoute(graph,[44,11],[43,11]),null,'distant start must not invent an access path');
+assert.equal(findWalkingRoute(graph,[43,11],[43.001,11.001],{maxIterations:1}),null,'search has a hard iteration cap');
+const cross=buildGraph({ways:[way(1,[1,2,3],[[11,43],[11.001,43],[11.002,43]]),way(2,[4,5,6],[[11.001,42.999],[11.001,43],[11.001,43.001]],{tunnel:'yes'})]});
+assert.equal(findWalkingRoute(cross,[43,11],[43.001,11.001],{maxSnap:10}),null,'same coordinate cannot connect distinct bridge/tunnel node IDs');
+const privateGraph=buildGraph({ways:[way(1,[1,2],[a,b]),way(2,[2,3],[b,c],{a:'private'})]});
+assert.equal(findWalkingRoute(privateGraph,[43,11],[43,11.002],{maxSnap:10}),null);
+const permitted=buildGraph({ways:[way(1,[1,2],[a,b]),way(2,[2,3],[b,c],{a:'private',f:'designated'})]});
+assert(findWalkingRoute(permitted,[43,11],[43,11.002],{maxSnap:10}));
+for(const tags of[{h:'motorway'},{h:'motorway_link'},{h:'trunk'},{h:'construction'},{h:'proposed'},{h:'raceway'},{f:'no'},{a:'no'}]){assert.equal(buildGraph({ways:[way(1,[1,2],[a,b],tags)]}).wayCount,0);}
+const gap=buildGraph({ways:[way(1,[1,null,3],[a,b,c])]});assert.equal(findWalkingRoute(gap,[43,11],[43,11.002],{maxSnap:10}),null,'an invalid intermediate node breaks the way');
+const disconnected=buildGraph({ways:[way(1,[1,2],[a,b]),way(2,[3,4],[c,[11.003,43]])]});assert.equal(findWalkingRoute(disconnected,[43,11],[43,11.003],{maxSnap:10}),null);
+assert(walkingDistance([43,11],[43,11.001])>80);assert(walkingDistance([43,11],[43,11.001])<82);
+assert.equal(findWalkingRoute(graph,[NaN,11],[43,11]),null);
+assert.equal(buildGraph({ways:{}}).nodeCount,0);
+const shortest=buildGraph({ways:[way(1,[1,2,4],[[11,43],[11.001,43],[11.002,43]]),way(2,[1,3,4],[[11,43],[11.001,43.003],[11.002,43]])]});
+assert.deepEqual(findWalkingRoute(shortest,[43,11],[43,11.002],{maxSnap:10}).coords,[[43,11],[43,11.001],[43,11.002]],'A* must pick the shorter connected route');
+const nearby=findWalkingRoute(graph,[43.0001,11],[43,11.002]);assert(nearby.snap.startMetres>10);assert.deepEqual(nearby.coords[0],[43,11],'snapping does not draw an invented segment from GPS to the road');
+console.log(JSON.stringify({knownWalkingPath:true,osmNodeTopologyOnly:true,bridgeTunnelNoFalseIntersection:true,privateAndFootRestrictions:true,pedestrianIgnoresCarOneWay:true,maxSnap350m:true,noPathReturnsNull:true,iterationCap:true,noInventedAccessSegment:true}));
