@@ -5,6 +5,7 @@ import type { TripState } from '../lib/trip-types';
 import { offlineStore, prepareOfflineWorker, type OfflineStatus } from '../lib/offline-client';
 import { offlineTrip, downloadText } from '../lib/trip-export';
 import OfflineMapsPanel from './offline-maps-panel';
+import OfflineWalksPanel from './offline-walks-panel';
 import {readTripResponse} from '../lib/trip-network';
 
 type InstallPrompt = Event & { prompt: () => Promise<void>; userChoice: Promise<{ outcome: 'accepted' | 'dismissed' }> };
@@ -57,6 +58,7 @@ export default function OfflinePanel({ state, scenario, revision, online }: { st
       </section>
     </div>
     <OfflineMapsPanel online={online}/>
+    <OfflineWalksPanel state={state} online={online}/>
     <section className="offline-capabilities"><h2>O que funciona sem internet</h2><div><article><strong>A viagem continua neste aparelho</strong><p>Consultem o roteiro, endereços, orçamento e códigos de reserva. Marquem visitas e preparativos, reorganizem paradas, editem notas e plano B, guardem reservas e registrem gastos com a divisão entre vocês. Os mapas baixados permitem explorar as ruas e estimar caminhadas.</p></article><article><strong>Com internet, quando vocês quiserem</strong><p>Sincronizem as mudanças entre os aparelhos. Cotação, sites externos, transporte público e informações ao vivo precisam de conexão. Os mapas das cidades já baixados continuam disponíveis.</p></article></div><p>Usem “Abrir viagem salva” para conferir antes de sair. Baixem o roteiro e os mapas neste mesmo app ou navegador. Não é preciso sincronizar para consultar ou editar o que já está salvo.</p></section>
     <details className="installers-disclosure"><summary>Instalar como app<small>Ícone na tela inicial, abre em janela própria</small></summary>      <section className="offline-setup-card"><div className="offline-card-icon"><Smartphone size={26} /></div><h2>Instalar pelo navegador também</h2><p>Mais simples que instalar: o Itinera ganha um ícone e abre em janela própria.</p>
         {install && !installed && <button className="button green" onClick={installInBrowser}><Download size={17} />Instalar neste aparelho</button>}

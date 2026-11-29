@@ -1,7 +1,7 @@
 // Confere a leitura da resposta do Transitous, o fuso e a data de referência. Não faz chamadas à rede.
 // Uso: node --import tsx scripts/verify-transit-plan.mjs
 import assert from 'node:assert/strict';
-import { decodePolyline, parsePlan, zonedIso, queryDay, transitModeName } from '../lib/transit-plan.ts';
+import { decodePolyline, parsePlan, zonedIso, queryDay, transitModeName, parseWalk, mainStreets, weekdayReference } from '../lib/transit-plan.ts';
 
 // Exemplo clássico da documentação do formato (precisão 5).
 assert.deepEqual(decodePolyline('_p~iF~ps|U_ulLnnqC_mqNvxq`@', 5), [[38.5, -120.2], [40.7, -120.95], [43.252, -126.453]]);
@@ -38,5 +38,26 @@ assert.notEqual(plan.steps[1].color, '');
 assert.equal(plan.steps[0].color, '');
 assert.equal(parsePlan({ itineraries: [] }, from, to, '2026-12-02', false), null);
 assert.equal(transitModeName('SUBWAY'), 'Metrô');
+
+// Dia de referência: mesmo dia da semana logo depois de hoje.
+assert.deepEqual(weekdayReference('2026-12-28', '2026-11-28'), { date: '2026-11-30', reference: true });
+
+// Ruas principais: junta trechos da mesma rua, ignora sem nome e trechos curtos, não repete.
+assert.deepEqual(mainStreets([
+  { streetName: '', distance: 36 }, { streetName: "Borgo de' Greci", distance: 95 }, { streetName: 'Via dei Gondi', distance: 4 },
+  { streetName: 'Via dei Calzaiuoli', distance: 40 }, { streetName: 'Via dei Calzaiuoli', distance: 30 }, { streetName: 'Piazza San Giovanni', distance: 20 },
+  { streetName: 'Via dei Calzaiuoli', distance: 80 }, { name: 'Rua sem nome', distance: 300 }, { name: 'Via Faenza', distance: 120 },
+]), ["Borgo de' Greci", 'Via dei Calzaiuoli', 'Via Faenza']);
+
+// Resposta só a pé (chave direct), como o Transitous devolve com transitModes vazio.
+const walkJson = { itineraries: [], direct: [{ duration: 781, legs: [{ mode: 'WALK', distance: 903, legGeometry: { points: '_p~iF~ps|U_ulLnnqC', precision: 5 }, steps: [{ streetName: 'Via Ghibellina', distance: 400 }, { streetName: 'Via Verdi', distance: 500 }] }] }] };
+const walk = parseWalk(walkJson);
+assert.equal(walk.distance, 903);
+assert.equal(walk.duration, 781);
+assert.equal(walk.coords.length, 2);
+assert.deepEqual(walk.streets, ['Via Ghibellina', 'Via Verdi']);
+assert.equal(walk.source, 'online');
+assert.equal(parseWalk({ direct: [] }), null);
+assert.equal(parseWalk({ direct: [{ legs: [{ mode: 'BUS' }] }] }), null);
 
 console.log(JSON.stringify({ ok: true }));

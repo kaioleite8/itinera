@@ -1,5 +1,6 @@
 export type SavedMap = { id: string; name: string; sizeBytes: number; updatedAt?: string; downloaded: boolean };
-export type OfflineMapClient = { list: () => Promise<SavedMap[]>; download: (id: string) => Promise<unknown>; remove: (id: string) => Promise<unknown> };
+export type OfflineRoute = { coords: [number, number][]; distance: number; duration: number; streets: string[] };
+export type OfflineMapClient = { list: () => Promise<SavedMap[]>; download: (id: string) => Promise<unknown>; remove: (id: string) => Promise<unknown>; route?: (city: string, from: [number | null, number | null], to: [number | null, number | null]) => Promise<OfflineRoute | null> };
 let pending: Promise<OfflineMapClient> | null = null;
 let attempt = 0;
 

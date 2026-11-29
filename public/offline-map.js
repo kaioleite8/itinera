@@ -31,6 +31,26 @@ export async function downloadMap(id){
 }
 export async function removeMap(id){const c=await catalog();if(!c.regions[id])return;await(await caches.open(CACHE)).delete(c.regions[id].url);packs.delete(id);graphs.delete(id);}
 async function savedPack(id){if(packs.has(id))return packs.get(id);const c=await catalog(),p=c.regions[id];if(!p)return null;const r=await(await caches.open(CACHE)).match(p.url);if(!r)return null;const value=await r.json();graphs.clear();return remember(packs,id,value);}
+async function savedGraph(id){const pack=await savedPack(id);if(!pack)return null;let graph=graphs.get(id);if(!graph)graph=remember(graphs,id,buildGraph(pack));return{pack,graph};}
+const WALK_SPEED=70; // metros por minuto, ritmo de passeio
+const genericNames=new Set(['Rua sem nome','Escadas','Caminho a pé','Área de pedestres','Caminho','Via compartilhada','Via de acesso']);
+const streetList=steps=>(steps||[]).filter(s=>s.name&&!genericNames.has(s.name)&&s.distance>=60).map(s=>s.name).filter((n,i,all)=>i===0||all[i-1]!==n).slice(0,12);
+/** Caminhada pelas ruas baixadas, para o app principal quando falta internet. */
+export async function routeBetween(id,from,to){
+  const saved=await savedGraph(id);if(!saved)return null;
+  const result=findWalkingRoute(saved.graph,from,to);if(!result)return null;
+  return{coords:result.coords,distance:result.distance,duration:Math.round(result.distance/WALK_SPEED*60),streets:streetList(result.steps)};
+}
+// Trajetos que o app salvou com internet (Transitous): mesmas chaves de lib/walk-routes.ts e lib/transit-plan.ts.
+const legKey=(a,b)=>a.lat.toFixed(5)+','+a.lng.toFixed(5)+';'+b.lat.toFixed(5)+','+b.lng.toFixed(5);
+function savedWalk(a,b){try{const v=JSON.parse(localStorage.getItem('itinera-walk-v2:'+legKey(a,b))||'null');return Array.isArray(v?.coords)&&v.coords.length>1&&typeof v.distance==='number'?v:null;}catch{return null;}}
+function savedTransit(a,b){try{const prefix='itinera-transit-v1:'+legKey(a,b)+'@';for(let i=0;i<localStorage.length;i++){const k=localStorage.key(i);if(!k?.startsWith(prefix))continue;const v=JSON.parse(localStorage.getItem(k)||'null');if(Array.isArray(v?.steps)&&v.steps.length)return v;}}catch{}return null;}
+const hhmm=(iso,zone)=>{const d=new Date(iso);return Number.isFinite(d.getTime())?d.toLocaleTimeString('pt-BR',{timeZone:zone,hour:'2-digit',minute:'2-digit'}):'';};
+const modeNames={BUS:'Ônibus',TRAM:'Bonde',SUBWAY:'Metrô',METRO:'Metrô',RAIL:'Trem',REGIONAL_RAIL:'Trem regional',REGIONAL_FAST_RAIL:'Trem regional',SUBURBAN:'Trem suburbano',COACH:'Ônibus rodoviário',FERRY:'Barco',FUNICULAR:'Funicular',CABLE_CAR:'Bondinho',AERIAL_LIFT:'Teleférico'};
+function transitHtml(plan,zone){
+  steps=plan.steps.map(s=>s.walk?`A pé ${esc(s.minutes)} min até ${esc(s.to)}`:`<b>${esc(s.line||modeNames[s.mode]||'Linha')}</b> ${esc(modeNames[s.mode]||'Transporte')}: ${esc(s.from)} → ${esc(s.to)}${s.headsign?`, sentido ${esc(s.headsign)}`:''}, sai ${esc(hhmm(s.start,zone))}`);
+  return `<small class="offline-transit">${esc(plan.minutes)} min de transporte público${plan.reference?' (horário de referência, conferir no dia)':''}: ${steps.join(' · ')}. Horários: Transitous.</small>`;
+}
 function leaflet(){
   if(window.L)return Promise.resolve(window.L);
   if(library)return library;
@@ -52,7 +72,7 @@ export async function renderOfflineMap({container,state,day,scenario}){
     const c=await catalog(),region=c.regions[day.city];
     if(!region){container.innerHTML='<p>Não há um mapa de ruas para esta etapa. Os endereços continuam no roteiro.</p>';return;}
     const pack=await savedPack(day.city);if(container._itineraRender!==token)return;
-    container.innerHTML=`<div class="offline-map-heading"><div><h2>Mapa de ${esc(region.name)}</h2><p class="hint">${pack?'Ruas salvas neste aparelho · aproximem e arrastem livremente.':`Área do roteiro · ${(region.sizeBytes/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})} MB para baixar.`}</p></div><button data-map-download>${pack?'Atualizar mapa':'Baixar mapa da cidade'}</button></div><div data-map-message role="status"></div>${pack?'<div class="offline-map-canvas" tabindex="0" aria-label="Mapa interativo salvo da cidade"></div><div class="offline-map-controls"><button data-map-fit>Ver paradas do dia</button><button data-map-location>Minha posição</button><button data-map-route>Traçar caminhada</button></div><div data-map-details></div><p class="hint">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · ODbL 1.0 · mapa salvo em '+esc(c.version)+'. Cobre a área baixada; não inclui trânsito nem horários ao vivo.</p>':'<p>Depois do download, este mapa abre sem internet.</p>'}`;
+    container.innerHTML=`<div class="offline-map-heading"><div><h2>Mapa de ${esc(region.name)}</h2><p class="hint">${pack?'Ruas salvas neste aparelho · aproximem e arrastem livremente.':`Área do roteiro · ${(region.sizeBytes/1048576).toLocaleString('pt-BR',{maximumFractionDigits:1})} MB para baixar.`}</p></div><button data-map-download>${pack?'Atualizar mapa':'Baixar mapa da cidade'}</button></div><div data-map-message role="status"></div>${pack?'<div class="offline-map-canvas" tabindex="0" aria-label="Mapa interativo salvo da cidade"></div><div class="offline-map-controls"><button data-map-fit>Ver paradas do dia</button><button data-map-location>Minha posição</button><button data-map-route>Traçar caminhada</button></div><div data-map-details></div><p class="hint">© <a href="https://www.openstreetmap.org/copyright" target="_blank" rel="noreferrer">OpenStreetMap contributors</a> · ODbL 1.0 · mapa salvo em '+esc(c.version)+'. Cobre a área baixada; não inclui trânsito nem horários ao vivo.</p>':'<p>Depois do download, este mapa abre sem internet. O aeroporto de Fiumicino fica fora do recorte de Roma.</p>'}`;
     const message=container.querySelector('[data-map-message]');
     container.querySelector('[data-map-download]').onclick=async event=>{const button=event.currentTarget;button.disabled=true;message.textContent='Baixando mapa… mantenham esta tela aberta.';try{await downloadMap(day.city);await renderOfflineMap({container,state,day,scenario});}catch(error){message.textContent=error.message;button.disabled=false;}};
     if(!pack)return;
@@ -91,19 +111,27 @@ export async function renderOfflineMap({container,state,day,scenario}){
         const route=valid(hotel)&&inside(hotel,pack.bbox)?[{p:hotel,index:-1,number:0},...points]:points;const legs=[],walkingCoords=[];
         for(let i=1;i<route.length;i++){
           const a=route[i-1],b=route[i];if(a.p.id===b.p.id)continue;
-          if(b.stop?.travelMode&&b.stop.travelMode!=='walking'){L.polyline([[a.p.lat,a.p.lng],[b.p.lat,b.p.lng]],{color:'#ac875f',dashArray:'8 7',weight:3}).addTo(routeLayer);legs.push(`<li>${a.index<0?'Hospedagem':`Parada ${a.number}`} → ${b.number}: ${esc(travelNames[b.stop.travelMode]||b.stop.travelMode)} do roteiro, ligação ilustrativa.</li>`);continue;}
-          const result=findWalkingRoute(graph,[a.p.lat,a.p.lng],[b.p.lat,b.p.lng]);
+          const zone=state.settings?.timeZone||Intl.DateTimeFormat().resolvedOptions().timeZone,title=`${a.index<0?'Hospedagem':`Parada ${a.number}`} → ${b.number}`,plan=savedTransit(a.p,b.p);
+          if(b.stop?.travelMode&&b.stop.travelMode!=='walking'){
+            const lines=plan?.steps?.filter(s=>Array.isArray(s.coords)&&s.coords.length>1)||[];
+            if(lines.length)for(const s of lines)L.polyline(s.coords,s.walk?{color:'#2d6689',weight:5,opacity:.9}:{color:s.color||'#2f6fd6',weight:6,opacity:.95}).addTo(routeLayer);
+            else L.polyline([[a.p.lat,a.p.lng],[b.p.lat,b.p.lng]],{color:'#ac875f',dashArray:'8 7',weight:3}).addTo(routeLayer);
+            for(const s of lines)walkingCoords.push(...s.coords);
+            legs.push(`<li><strong>${title}</strong>: ${esc(travelNames[b.stop.travelMode]||b.stop.travelMode)} do roteiro.${plan?transitHtml(plan,zone):'<small>Linhas não salvas: com internet, toquem em "Ver linhas" no mapa do app para guardar.</small>'}</li>`);continue;}
+          // Preferência: caminhada salva com internet (Transitous); senão, calcula nas ruas baixadas.
+          const online=savedWalk(a.p,b.p),local=online?null:findWalkingRoute(graph,[a.p.lat,a.p.lng],[b.p.lat,b.p.lng]);
+          const result=online?{coords:online.coords,distance:online.distance,minutes:Math.max(1,Math.round(online.duration/60)),streets:Array.isArray(online.streets)?online.streets:[]}:local?{coords:local.coords,distance:local.distance,minutes:Math.max(1,Math.round(local.distance/WALK_SPEED)),streets:streetList(local.steps)}:null;
           if(!result){legs.push(`<li>Até a parada ${b.number}: não foi encontrado um caminho conectado na área salva. Confiram o endereço.</li>`);continue;}
           L.polyline(result.coords,{color:'#2d6689',weight:6,opacity:.95}).addTo(routeLayer);
           walkingCoords.push(...result.coords);
-          legs.push(`<li><strong>${a.index<0?'Hospedagem':`Parada ${a.number}`} → ${b.number}</strong>: ${(result.distance/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})} km · cerca de ${Math.max(1,Math.round(result.distance/70))} min a pé.${result.steps?.length?`<small>${result.steps.filter(s=>s.name).map(s=>esc(s.name)).filter((n,i,all)=>i===0||all[i-1]!==n).slice(0,12).join(' → ')}</small>`:''}</li>`);
+          legs.push(`<li><strong>${title}</strong>: ${(result.distance/1000).toLocaleString('pt-BR',{maximumFractionDigits:2})} km · cerca de ${result.minutes} min a pé${online?'':' (estimado com as ruas salvas)'}.${result.streets.length?`<small>Pelas ruas: ${result.streets.map(esc).join(' → ')}</small>`:''}${plan&&result.minutes>25?transitHtml(plan,zone):''}</li>`);
         }
         if(walkingCoords.length>1)map.fitBounds(L.latLngBounds(walkingCoords),{padding:[28,28],maxZoom:17});
-        message.textContent='Caminhos estimados com dados salvos; confiram acessos e placas locais.';details.innerHTML=`<article><h3>Caminhada entre as paradas</h3><ol class="offline-route-legs">${legs.join('')||'<li>Adicionem ao menos duas paradas com marcador nesta cidade.</li>'}</ol><p class="hint">Linha azul: caminho a pé na rede de ruas. Tracejado: apenas ligação entre pontos com transporte. Tempos não incluem visita, espera ou transporte público.</p></article>`;
+        message.textContent='Caminhos estimados com dados salvos; confiram acessos e placas locais.';details.innerHTML=`<article><h3>Caminhada entre as paradas</h3><ol class="offline-route-legs">${legs.join('')||'<li>Adicionem ao menos duas paradas com marcador nesta cidade.</li>'}</ol><p class="hint">Linha azul: caminho a pé. Linhas coloridas: ônibus, bonde ou metrô salvos com internet. Tracejado: transporte sem linhas salvas. Tempos não incluem visita nem espera.</p></article>`;
       }catch(error){message.textContent=error.message||'Não foi possível calcular a caminhada.';}finally{button.disabled=false;}
     };
     const observer=new ResizeObserver(()=>map.invalidateSize({pan:false}));observer.observe(canvas);map.on('unload',()=>observer.disconnect());
     return()=>{container._itineraRender=null;releaseMap(container);};
   }catch(error){if(container._itineraRender===token){releaseMap(container);container.innerHTML=`<p role="status">${esc(error.message)}</p>`;}}
 }
-if(typeof window!=='undefined')window.ItineraOfflineMap={render:renderOfflineMap,list:listMaps,download:downloadMap,remove:removeMap};
+if(typeof window!=='undefined')window.ItineraOfflineMap={render:renderOfflineMap,list:listMaps,download:downloadMap,remove:removeMap,route:routeBetween};

@@ -7,7 +7,7 @@ import{cityNames,mapsUrl,cityOrder,tripZone,tripToday}from'../lib/trip-utils';
 import{fetchTransit,cachedTransit,queryDay,transitModeName,localTime,TRANSITOUS_SOURCES,QuotaError,DAILY_LIMIT,type TransitState}from'../lib/transit-plan';
 import{MAP_TYPES,type MapFilter,type MapItem,type MapType,mapItems,mapTypeMeta,shortDate,todayIso,directionsTo,isLocated}from'../lib/map-view-tools';
 import FullMap,{type PanRequest,type LegPath}from'./full-map';
-import{dayLegs,cachedWalk,fetchWalk,walkMinutes,kmText,modeLabel,LONG_WALK_MIN,type Leg,type LegState}from'../lib/walk-routes';
+import{dayLegs,cachedWalk,fetchWalk,storeWalk,walkMinutes,kmText,modeLabel,LONG_WALK_MIN,type Leg,type LegState}from'../lib/walk-routes';
 import{TRIP_ICONS,TripIcon}from'./trip-icons';
 import type{IconKey}from'../lib/trip-icon-keys';
 
@@ -73,18 +73,19 @@ export default function MapView({state,days,dayId,initialFilter,initialSelected,
   else if(mode==='city')setFilter({mode:'city',city:contextCity||days.find(d=>d.id===dayId)?.city||cities[0]});
   else setFilter({mode:'trip'});
  }
- // Trajetos reais do dia: calcula só com o mapa do dia aberto, um trecho por vez (fila de 1 por segundo) e guarda no aparelho.
+ // Caminhadas do dia: só com o mapa do dia aberto, um trecho por vez e guardadas no aparelho.
+ // Com internet: Transitous. Sem internet (ou se falhar): ruas do mapa baixado da cidade.
  const legs=useMemo(()=>filter.mode==='day'&&day?dayLegs(state,day):[],[state,day,filter.mode]);
  const legsKey=legs.map(l=>l.key).join('|');
  const[legState,setLegState]=useState<Record<string,LegState>>({});
  useEffect(()=>{
   if(!legs.length){setLegState({});return;}
-  const ctrl=new AbortController(),init:Record<string,LegState>={};
-  for(const l of legs)if(l.kind==='walk'){const c=cachedWalk(l.key);init[l.key]=c?{status:'done',route:c}:{status:online?'loading':'error'};}
+  const ctrl=new AbortController(),init:Record<string,LegState>={},todo:Leg[]=[];
+  for(const l of legs)if(l.kind==='walk'){const c=cachedWalk(l.key);init[l.key]=c?{status:'done',route:c}:{status:'loading'};if(!c||(c.source==='offline'&&online))todo.push(l);}
   setLegState(init);
-  if(online)(async()=>{for(const l of legs){if(l.kind!=='walk'||init[l.key].status!=='loading')continue;
-   try{const r=await fetchWalk(l,ctrl.signal);if(ctrl.signal.aborted)return;setLegState(s=>({...s,[l.key]:{status:'done',route:r}}));}
-   catch{if(ctrl.signal.aborted)return;setLegState(s=>({...s,[l.key]:{status:'error'}}));}}})();
+  (async()=>{for(const l of todo){
+   try{const r=await fetchWalk(l,{online,city:day?.city,signal:ctrl.signal});if(ctrl.signal.aborted)return;setLegState(s=>({...s,[l.key]:{status:'done',route:r}}));}
+   catch{if(ctrl.signal.aborted)return;setLegState(s=>s[l.key]?.route?s:{...s,[l.key]:{status:'error'}});}}})();
   return()=>ctrl.abort();
  },[legsKey,online]);
  // Transporte público (Transitous): só quando a pessoa pede, e guardado no aparelho.
@@ -94,14 +95,15 @@ export default function MapView({state,days,dayId,initialFilter,initialSelected,
  useEffect(()=>{const init:Record<string,TransitState>={};for(const l of legs){const w=transitWhen(l),qd=queryDay(w.date,tripToday()).date,c=cachedTransit(l.key,qd,w.time,w.arriveBy);if(c)init[l.key]={status:'done',plan:c};else if(c===null)init[l.key]={status:'empty'};}setTransit(init);},[legsKey,day?.date]);
  async function askTransit(l:Leg){
   const w=transitWhen(l);setTransit(s=>({...s,[l.key]:{status:'loading'}}));
-  try{const plan=await fetchTransit({legKey:l.key,from:l.from,to:l.to,date:w.date,time:w.time,arriveBy:w.arriveBy,zone,today:tripToday()});setTransit(s=>({...s,[l.key]:plan?{status:'done',plan}:{status:'empty'}}));}
+  const onWalk=(r:Parameters<typeof storeWalk>[1])=>{storeWalk(l.key,r);if(l.kind==='walk')setLegState(s=>({...s,[l.key]:{status:'done',route:r}}));};
+  try{const plan=await fetchTransit({legKey:l.key,from:l.from,to:l.to,date:w.date,time:w.time,arriveBy:w.arriveBy,zone,today:tripToday(),onWalk});setTransit(s=>({...s,[l.key]:plan?{status:'done',plan}:{status:'empty'}}));}
   catch(e){setTransit(s=>({...s,[l.key]:e instanceof QuotaError?{status:'limit'}:{status:'error'}}));}
  }
  const legPaths=useMemo<LegPath[]>(()=>legs.flatMap((l):LegPath[]=>{const tr=transit[l.key];if(tr?.status==='done'&&tr.plan&&tr.plan.steps.some(x=>x.coords.length>1))return tr.plan.steps.filter(x=>x.coords.length>1).map(x=>x.walk?{coords:x.coords,kind:'walk' as const}:{coords:x.coords,kind:'line' as const,color:x.color});const st=legState[l.key];if(l.kind==='walk'&&st?.status==='done'&&st.route)return[{coords:st.route.coords,kind:'walk' as const}];return[{coords:[[l.from.lat!,l.from.lng!],[l.to.lat!,l.to.lng!]] as [number,number][],kind:l.kind==='walk'?'approx' as const:l.kind}];}),[legs,legState,transit]);
  const legLoading=legs.filter(l=>legState[l.key]?.status==='loading').length,legErrors=legs.filter(l=>legState[l.key]?.status==='error').length;
- const legInfo=(l:Leg):{text:string;long?:boolean;approx?:boolean;loading?:boolean}=>{
+ const legInfo=(l:Leg):{text:string;long?:boolean;approx?:boolean;loading?:boolean;streets?:string[];saved?:boolean}=>{
   const st=legState[l.key];
-  if(l.kind==='walk'){if(st?.status==='done'&&st.route){const min=walkMinutes(st.route);return{text:min+' min a pé · '+kmText(st.route.distance),long:min>LONG_WALK_MIN};}if(st?.status==='error')return{text:'Trajeto aproximado',approx:true};return{text:'Calculando…',loading:true};}
+  if(l.kind==='walk'){if(st?.status==='done'&&st.route){const min=walkMinutes(st.route);return{text:min+' min a pé · '+kmText(st.route.distance),long:min>LONG_WALK_MIN,streets:st.route.streets,saved:st.route.source==='offline'};}if(st?.status==='error')return{text:'Trajeto aproximado',approx:true};return{text:'Calculando…',loading:true};}
   if(l.kind==='transit')return{text:'De '+modeLabel(l.mode)};
   return{text:'De '+modeLabel(l.mode)};
  };
@@ -138,7 +140,7 @@ export default function MapView({state,days,dayId,initialFilter,initialSelected,
 
   <div className={"fm-stage"+(located.length?" has-strip":"")} data-city={contextCity||undefined}>
    <FullMap items={located} route={filter.mode==='day'?routeLL:[]} legs={filter.mode==='day'?legPaths:undefined} routeCity={contextCity} numbered={filter.mode==='day'} selected={selected} onSelect={(k,s)=>pick(k,s)} fitKey={fitKey} panTo={panTo} base={base} padTop={44} padBottom={mobile&&located.length?150:0} iconHtml={iconHtml}/>
-   <div className="fm-legend" aria-live="polite">{filter.mode==='day'?(legLoading?<><Loader2 size={13} className="spin"/>Calculando trajetos… faltam {legLoading}</>:legErrors?<>Alguns trechos com trajeto aproximado (linha reta)</>:<><b className="fm-legend-num">1</b>Ordem das paradas · linha cheia = a pé pelas ruas{legPaths.some(g=>g.kind==='line')?' · cores = linhas de transporte':legs.some(l=>l.kind==='transit')?' · azul = transporte':''}</>):<>Cor = cidade · ícone = tipo de lugar</>}</div>
+   <div className="fm-legend" aria-live="polite">{filter.mode==='day'?(legLoading?<><Loader2 size={13} className="spin"/>Calculando trajetos… faltam {legLoading}</>:legErrors?<>{legErrors===1?'1 trecho':legErrors+' trechos'} em linha reta (sem trajeto pelas ruas)</>:<><b className="fm-legend-num">1</b>Ordem das paradas · linha cheia = a pé pelas ruas{legPaths.some(g=>g.kind==='line')?' · cores = linhas de transporte':legs.some(l=>l.kind==='transit')?' · azul = transporte':''}</>):<>Cor = cidade · ícone = tipo de lugar</>}</div>
    {missing.length>0&&<div className="fm-missing">
     <button aria-expanded={missingOpen} onClick={()=>setMissingOpen(v=>!v)}><MapPinOff size={15}/>{missing.length===1?'1 lugar sem localização':missing.length+' lugares sem localização'}<ChevronDown size={14}/></button>
     {missingOpen&&<ul>{missing.map(i=><li key={i.key}><strong>{i.place.name}</strong>{i.place.address&&<a href={mapsUrl(i.place.address)} target="_blank" rel="noopener noreferrer">Abrir no Google Maps<ExternalLink size={12}/></a>}</li>)}</ul>}
@@ -172,7 +174,7 @@ export default function MapView({state,days,dayId,initialFilter,initialSelected,
       {chosen.place.note&&<p className="place-sheet-note">{chosen.place.note}</p>}
       {legsTo(chosen.key).map(l=>{const g=legInfo(l);return <div key={l.key} className={'place-sheet-leg'+(l.kind==='transit'?' transit':'')+(g.approx?' approx':'')}>
        <span className="place-sheet-leg-icon">{g.loading?<Loader2 size={17} className="spin"/>:l.kind==='transit'?<Bus size={17}/>:<Footprints size={17}/>}</span>
-       <div><small>Vindo de {l.from.name}</small><strong>{g.text}</strong>{g.long&&<p>Caminhada longa: vale olhar o transporte público.</p>}{g.approx&&<p>Não deu para calcular pelas ruas agora. A linha no mapa é reta.</p>}
+       <div><small>Vindo de {l.from.name}</small><strong>{g.text}</strong>{g.streets&&g.streets.length>0&&<p className="place-sheet-streets">Pelas ruas: {g.streets.join(' → ')}</p>}{g.saved&&<p>Calculado sem internet, com as ruas do mapa baixado. O tempo é uma estimativa.</p>}{g.long&&<p>Caminhada longa: vale olhar o transporte público.</p>}{g.approx&&<p>{online?'Não deu para calcular pelas ruas agora. A linha no mapa é reta.':'Sem internet e sem o mapa desta cidade baixado: a linha no mapa é reta. Em Mais › Usar sem internet dá para baixar o mapa e salvar as caminhadas antes de sair.'}</p>}
         <span className="place-sheet-leg-links"><a href={l.googleUrl} target="_blank" rel="noopener noreferrer">Abrir no Google Maps<ExternalLink size={12}/></a>{l.kind==='walk'&&(g.long||g.approx)&&<a href={l.transitUrl} target="_blank" rel="noopener noreferrer">Transporte público<ExternalLink size={12}/></a>}</span>
         {(l.kind==='transit'||g.long||g.approx)&&<TransitBlock leg={l} st={transit[l.key]} online={online} zone={zone} onAsk={()=>askTransit(l)}/>}</div>
       </div>;})}

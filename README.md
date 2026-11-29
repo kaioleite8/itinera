@@ -7,7 +7,7 @@ Roda de graça na Cloudflare (Workers Free + banco D1) e é protegido por um PIN
 ## O que tem
 
 - **Roteiro**: dias por cidade, paradas com horário, notas, plano B e organização das paradas.
-- **Mapa**: paradas numeradas e trajeto real a pé entre elas (OSRM, perfil a pé). Nos trechos longos ou de ônibus, metrô e trem, o botão **Ver linhas** busca as linhas, os horários e as baldeações no [Transitous](https://transitous.org) e desenha cada linha no mapa com uma cor.
+- **Mapa**: paradas numeradas e trajeto real a pé entre elas, com as ruas principais de cada trecho. Nos trechos longos ou de ônibus, metrô e trem, o botão **Ver linhas** busca as linhas, os horários e as baldeações no [Transitous](https://transitous.org) e desenha cada linha no mapa com uma cor.
 - **Gastos**: orçamento por cidade e categoria, divisão entre as duas pessoas, quem adiantou o quê, acertos, saldo disponível, meta ideal e teto.
 - **Malas**: medidas de cada mala comparadas com as regras de cada companhia aérea.
 - **Chegada**: voos anotados por cidade de chegada e o caminho até a hospedagem, com a hora estimada de chegada.
@@ -68,7 +68,8 @@ A configuração usa só o plano gratuito. Antes de publicar, troque `public/sw.
 ## Serviços externos e créditos
 
 - **Transporte público**: [Transitous](https://transitous.org), serviço comunitário e gratuito baseado no MOTIS. A busca acontece só quando a pessoa toca em **Ver linhas**. O resultado fica guardado no aparelho, há no máximo uma busca por segundo e 40 por dia em cada aparelho, e a tela mostra o link para as [fontes de dados](https://transitous.org/sources/). Se você publicar o seu próprio Itinera, siga a [política de uso](https://transitous.org/api/): projeto de código aberto, uso não comercial e identificação do app.
-- **Trajetos a pé**: OSRM do [FOSSGIS](https://routing.openstreetmap.de), no máximo uma requisição por segundo, com os resultados guardados no aparelho.
+- **Trajetos a pé**: também pelo Transitous, com um pedido só a pé (sem busca de linhas), feito para o dia aberto no mapa e guardado no aparelho. O limite é de 150 caminhadas por dia em cada aparelho, na mesma fila de uma busca por segundo. Em **Usar sem internet** dá para salvar as caminhadas da viagem toda de uma vez.
+- **Sem internet**: as caminhadas e linhas já salvas continuam no mapa. Trechos ainda não salvos são calculados no próprio aparelho com as ruas do mapa baixado da cidade (`public/offline-routing.js`).
 - **Mapas**: © colaboradores do [OpenStreetMap](https://www.openstreetmap.org/copyright), licença ODbL.
 - **Fontes**: Red Hat Display e Red Hat Text, licença SIL OFL (veja `public/fonts`).
 

@@ -1,7 +1,7 @@
 import assert from'node:assert/strict';
 import{testSession}from'./http-test-session.mjs';
 const base=process.argv[2]||process.env.ITINERA_URL||'http://localhost:5174';
-for(const endpoint of ['/api/trip','/api/trip?history=1','/api/route?points=11.25,43.76;11.26,43.77','/api/exchange'])assert.equal((await fetch(base+endpoint)).status,401,endpoint+' must require PIN');
+for(const endpoint of ['/api/trip','/api/trip?history=1','/api/exchange'])assert.equal((await fetch(base+endpoint)).status,401,endpoint+' must require PIN');
 const page=await fetch(base+'/');assert.equal(page.status,200);assert.match(page.headers.get('cache-control')||'',/no-store/);const html=await page.text();assert.ok(!html.includes('Hotel Exemplo Baixa')&&!html.includes('Pousada Exemplo Ribeira')&&!html.includes('Portugal de trem'),'Anonymous HTML exposed trip data');assert.ok(html.includes('PIN de acesso'));
 const wrong=await fetch(base+'/api/auth',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({pin:'9999'})});assert.equal(wrong.status,401);
 const session=await testSession(base),headers={Cookie:session.cookie};assert.equal((await fetch(base+'/api/trip',{headers})).status,200);assert.equal((await(await fetch(base+'/api/auth',{headers})).json()).authenticated,true);

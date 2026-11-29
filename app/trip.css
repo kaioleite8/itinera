@@ -958,3 +958,5 @@ body{background:var(--paper)}
 .transit-line{display:inline-block;min-width:28px;padding:0 6px;margin-right:4px;border-radius:5px;background:var(--tline);color:#fff;text-align:center;font-weight:700}
 .transit-credit{color:var(--soft);font-size:12.5px}
 .transit-credit a{color:inherit;text-decoration:underline}
+.trip-app .place-sheet-streets{margin-top:3px!important;font-size:13px!important;line-height:1.45}
+.route-leg-result{flex-wrap:wrap}.route-leg-result .route-leg-streets{flex-basis:100%;order:3;color:var(--soft);line-height:1.5}

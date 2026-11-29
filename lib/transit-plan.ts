@@ -1,7 +1,10 @@
 // Transporte público pelo Transitous (https://transitous.org), projeto comunitário que usa o MOTIS.
 // Regras de uso que este módulo segue:
-// - só busca quando a pessoa toca em "Ver linhas" (nunca em lote);
-// - uma requisição por vez, com pelo menos 1,1 s entre elas, e no máximo DAILY_LIMIT por aparelho por dia;
+// - linhas de transporte: só quando a pessoa toca em "Ver linhas" (nunca em lote);
+// - caminhadas: pedido só a pé (sem busca de linhas, o mais leve do serviço), feito para o dia aberto no mapa
+//   ou quando a pessoa pede, e guardado para sempre no aparelho (o caminho pelas ruas não muda com a data);
+// - uma requisição por vez, com pelo menos 1,1 s entre elas, e no máximo DAILY_LIMIT (linhas) e
+//   WALK_DAILY_LIMIT (caminhadas) por aparelho por dia;
 // - resultado guardado no aparelho, para não repetir a mesma busca;
 // - o pedido sai com o Referer do site (referrerPolicy "origin") e a tela mostra o crédito com link para as fontes.
 import type{Place}from'./trip-types';
@@ -11,6 +14,8 @@ export const DAILY_LIMIT=40;
 const API='https://api.transitous.org/api/v6/plan';
 const CACHE_PREFIX='itinera-transit-v1:';
 const COUNT_KEY='itinera-transit-count';
+export const WALK_DAILY_LIMIT=150;
+const WALK_COUNT_KEY='itinera-walk-count';
 
 export type TransitStep={mode:string;walk:boolean;line:string;agency:string;headsign:string;from:string;to:string;start:string;end:string;minutes:number;coords:[number,number][];color:string};
 export type TransitPlan={start:string;end:string;minutes:number;transfers:number;steps:TransitStep[];queryDate:string;reference:boolean};
@@ -89,8 +94,8 @@ export function cachedTransit(legKey:string,date:string,time:string,arriveBy:boo
 function storeTransit(k:string,v:TransitPlan|null){memory.set(k,v);try{localStorage.setItem(k,JSON.stringify(v));}catch{/* armazenamento cheio ou bloqueado */}}
 
 /** Conta as buscas do dia neste aparelho. Devolve false quando passou do limite. */
-function takeQuota(today:string){
- try{const raw=JSON.parse(localStorage.getItem(COUNT_KEY)||'null');const count=raw?.day===today?Number(raw.count)||0:0;if(count>=DAILY_LIMIT)return false;localStorage.setItem(COUNT_KEY,JSON.stringify({day:today,count:count+1}));return true;}
+function takeQuota(today:string,key=COUNT_KEY,limit=DAILY_LIMIT){
+ try{const raw=JSON.parse(localStorage.getItem(key)||'null');const count=raw?.day===today?Number(raw.count)||0:0;if(count>=limit)return false;localStorage.setItem(key,JSON.stringify({day:today,count:count+1}));return true;}
  catch{return true;}
 }
 
@@ -99,22 +104,63 @@ const wait=(ms:number)=>new Promise(r=>setTimeout(r,ms));
 
 export class QuotaError extends Error{}
 
+/** Uma chamada ao /plan, respeitando a fila e o intervalo mínimo (vale para linhas e caminhadas). */
+async function callPlan(params:Record<string,string>,signal?:AbortSignal){
+ const gap=1100-(Date.now()-last);if(gap>0)await wait(gap);last=Date.now();
+ const res=await fetch(API+'?'+new URLSearchParams(params),{signal,referrerPolicy:'origin'});
+ if(!res.ok)throw Error('HTTP '+res.status);
+ return res.json();
+}
+
+/** Caminhada pelas ruas: linha em [lat,lng], metros, segundos e as ruas principais na ordem. */
+export type WalkRoute={coords:[number,number][];distance:number;duration:number;streets:string[];source?:'online'|'offline'};
+
+/** Ruas por onde a caminhada passa, sem repetir e sem trechos curtinhos (cruzamentos, praças de passagem). */
+export function mainStreets(steps:{name?:string;streetName?:string;distance?:number}[],min=60,max=12):string[]{
+ const parts:{name:string;distance:number}[]=[];
+ for(const s of steps){const name=String(s.streetName??s.name??'').trim(),d=Number(s.distance)||0;if(!name||name==='Rua sem nome')continue;const lastPart=parts.at(-1);if(lastPart?.name===name)lastPart.distance+=d;else parts.push({name,distance:d});}
+ // Junta o mesmo nome que volta depois de um trecho curto (ex.: a rua continua depois de uma praça).
+ const out:string[]=[];for(const p of parts){if(p.distance<min)continue;if(out.at(-1)!==p.name)out.push(p.name);}
+ return out.slice(0,max);
+}
+
+/** Converte a resposta só a pé (chave `direct`) em caminhada. */
+export function parseWalk(json:any):WalkRoute|null{
+ const it=(Array.isArray(json?.direct)?json.direct:[]).find((x:any)=>Array.isArray(x?.legs)&&x.legs.length&&x.legs.every((l:any)=>l.mode==='WALK'));
+ if(!it)return null;
+ const coords:[number,number][]=[];let distance=0;const steps:any[]=[];
+ for(const l of it.legs){const g=l.legGeometry;if(typeof g?.points==='string'){const c=decodePolyline(g.points,Number(g.precision)||5);coords.push(...(coords.length?c.slice(1):c));}distance+=Number(l.distance)||0;if(Array.isArray(l.steps))steps.push(...l.steps);}
+ if(coords.length<2)return null;
+ return{coords,distance:Math.round(distance),duration:Math.round(Number(it.duration)||distance/1.25),streets:mainStreets(steps),source:'online'};
+}
+
+/** Busca só o caminho a pé (sem linhas de transporte). `today` é a data local, para o limite diário. */
+export function fetchWalkRoute(o:{from:{lat:number|null;lng:number|null};to:{lat:number|null;lng:number|null};today:string;signal?:AbortSignal}):Promise<WalkRoute|null>{
+ const job=queue.then(async()=>{
+  if(o.signal?.aborted)throw Error('cancelado');
+  if(!takeQuota(o.today,WALK_COUNT_KEY,WALK_DAILY_LIMIT))throw new QuotaError('limite');
+  // transitModes vazio: o serviço calcula só a caminhada. maxDirectTime de 2 h cobre caminhadas longas.
+  return parseWalk(await callPlan({fromPlace:o.from.lat+','+o.from.lng,toPlace:o.to.lat+','+o.to.lng,time:new Date().toISOString(),transitModes:'',directModes:'WALK',maxDirectTime:'7200'},o.signal));
+ });
+ queue=job.catch(()=>{});
+ return job;
+}
+
 /**
  * Busca o trajeto de transporte público entre dois lugares.
  * `time` é o horário local da parada de destino (chegar até lá) ou da saída, conforme `arriveBy`.
  */
-export function fetchTransit(o:{legKey:string;from:Place;to:Place;date:string;time:string;arriveBy:boolean;zone:string;today:string;signal?:AbortSignal}):Promise<TransitPlan|null>{
+export function fetchTransit(o:{legKey:string;from:Place;to:Place;date:string;time:string;arriveBy:boolean;zone:string;today:string;signal?:AbortSignal;onWalk?:(w:WalkRoute)=>void}):Promise<TransitPlan|null>{
  const day=queryDay(o.date,o.today);
  const hit=cachedTransit(o.legKey,day.date,o.time,o.arriveBy);if(hit!==undefined)return Promise.resolve(hit);
  const job=queue.then(async()=>{
   if(o.signal?.aborted)throw Error('cancelado');
   const ask=async(d:{date:string;reference:boolean})=>{
    if(!takeQuota(o.today))throw new QuotaError('limite');
-   const gap=1100-(Date.now()-last);if(gap>0)await wait(gap);last=Date.now();
-   const q=new URLSearchParams({fromPlace:o.from.lat+','+o.from.lng,toPlace:o.to.lat+','+o.to.lng,time:zonedIso(d.date,o.time,o.zone),arriveBy:String(o.arriveBy),numItineraries:'3'});
-   const res=await fetch(API+'?'+q,{signal:o.signal,referrerPolicy:'origin'});
-   if(!res.ok)throw Error('HTTP '+res.status);
-   return parsePlan(await res.json(),o.from,o.to,d.date,d.reference);
+   const json=await callPlan({fromPlace:o.from.lat+','+o.from.lng,toPlace:o.to.lat+','+o.to.lng,time:zonedIso(d.date,o.time,o.zone),arriveBy:String(o.arriveBy),numItineraries:'3'},o.signal);
+   // A mesma resposta traz a caminhada direta: aproveita para guardar e não pedir de novo.
+   const walk=parseWalk(json);if(walk)o.onWalk?.(walk);
+   return parsePlan(json,o.from,o.to,d.date,d.reference);
   };
   let plan=await ask(day);
   const ref=weekdayReference(o.date,o.today);

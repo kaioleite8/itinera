@@ -1,6 +1,6 @@
 // Bump this version whenever the public shell changes. The preceding version
 // remains active until every file of the new shell has been downloaded.
-const CACHE='itinera-offline-shell-v1';
+const CACHE='itinera-offline-shell-v2';
 // Street packs are downloaded explicitly by offline-map.js into a separate
 // cache. Installing the shell never bulk-downloads maps or private trip data.
 const ASSETS=['/device-lock.js','/stay-details.js','/fonts/itinera-fonts.css','/fonts/redhat-text-regular.woff2','/fonts/redhat-text-medium.woff2','/fonts/redhat-text-semibold.woff2','/fonts/redhat-text-bold.woff2','/fonts/redhat-display-semibold.woff2','/fonts/redhat-display-bold.woff2','/offline.html','/offline.css','/offline-view.js','/offline-store.js','/offline-sync.js','/offline-expense.js','/offline-routing.js','/offline-map.js','/offline-map-geometry.js','/offline-map.css','/map-world.json','/vendor/leaflet/leaflet.js','/vendor/leaflet/leaflet.css','/manifest.webmanifest','/brand/itinera-mark.svg','/brand/app-icon-192.png','/brand/app-icon-512.png','/brand/app-icon-maskable-512.png','/brand/apple-touch-icon.png'];

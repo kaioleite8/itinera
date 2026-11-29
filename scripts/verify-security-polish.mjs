@@ -44,6 +44,6 @@ const staticHeaders=readFileSync(new URL('../public/_headers',import.meta.url),'
 for(const[name,value]of Object.entries(BROWSER_SECURITY_HEADERS))assert(staticHeaders.includes(`${name}: ${value}`),`Static/Worker header mismatch: ${name}`);
 const map=readFileSync(new URL('../app/trip-map.tsx',import.meta.url),'utf8');assert(!map.includes('unpkg.com'));assert(map.includes('/vendor/leaflet/leaflet.js')&&map.includes('/vendor/leaflet/leaflet.css'));
 for(const file of ['day-route.tsx','city-routes.tsx']){
- const client=readFileSync(new URL('../app/'+file,import.meta.url),'utf8');assert(!client.includes('/api/route?points='),'Coordinates must not appear in new client request URLs');assert(client.includes("fetch('/api/route',{method:'POST'"));
+ const client=readFileSync(new URL('../app/'+file,import.meta.url),'utf8');assert(!client.includes('/api/route'),'Walking routes no longer go through the server');assert(client.includes('walkThrough('));
 }
 console.log(JSON.stringify({sameOriginAndMissingOriginMetadataChecks:true,authenticationBodyBoundedWhileStreaming:true,atomicFiveAttemptLimit:true,windowBoundaryAndOtherDeviceIsolation:true,privateCoordinatesNeverPubliclyCached:true,cookiesAndRangeStreamingPreserved:true,staticAndDynamicSafetyHeadersMatch:true,mapLibraryServedLocally:true,newRouteClientsKeepCoordinatesOutOfRequestUrls:true}));
